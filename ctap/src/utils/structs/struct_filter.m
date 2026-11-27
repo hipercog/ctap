@@ -71,10 +71,22 @@ if n_ff >= 1
 
     select = false(dlen, n_ff); %temporary storage of filtering results
     for i = 1:n_ff 
-        if isnumeric(Filt.(ffnames{i}))
-            select(:,i) = ismember([S.(ffnames{i})], Filt.(ffnames{i}));
+        if ~isfield(S, ffnames{i})
+            warning('struct_filter:badField'...
+                , 'Filter field ''%s'' is not a field of S.', ffnames{i});
+            select(:,i) = true;
+            continue
+        end
+        svals = {S.(ffnames{i})};              % one cell per row of S
+        fvals = as_cell(Filt.(ffnames{i}));    % one cell per filter value
+        if all(cellfun(@is_num_scalar, svals)) &&...
+           all(cellfun(@is_num_scalar, fvals))
+            % pure numeric comparison
+            select(:,i) = ismember([svals{:}], [fvals{:}]);
         else
-            select(:,i) = ismember({S.(ffnames{i})}, Filt.(ffnames{i}));
+            % mixed or non-numeric: compare on char representations
+            select(:,i) = ismember(cellfun(@to_char, svals, 'Un', 0)...
+                                 , cellfun(@to_char, fvals, 'Un', 0));
         end
     end
 
@@ -88,3 +100,40 @@ end
 
 
 S = S(match);
+
+end
+
+
+%% Subfunctions
+% split any value into a cell array with one element per filter value
+function c = as_cell(v)
+    if iscell(v)
+        c = v(:)';
+    elseif ischar(v)
+        c = {v};
+    elseif isnumeric(v) || islogical(v) || isstring(v) || iscategorical(v)
+        c = num2cell(v(:)');
+    else
+        c = {v};
+    end
+end
+
+function tf = is_num_scalar(v)
+    tf = (isnumeric(v) || islogical(v)) && isscalar(v);
+end
+
+% convert any value to its char-vector representation
+function c = to_char(v)
+    if ischar(v)
+        c = v;
+    elseif isnumeric(v) || islogical(v)
+        c = num2str(v); % NB: char(5) gives the control char, not '5'
+    elseif isstring(v) || iscategorical(v) || isdatetime(v) || isduration(v)
+        c = char(v);
+    elseif iscell(v)
+        c = strjoin(cellfun(@to_char, v(:)', 'UniformOutput', false), ' ');
+    else
+        c = char(string(v));
+    end
+    c = reshape(c, 1, []);
+end
