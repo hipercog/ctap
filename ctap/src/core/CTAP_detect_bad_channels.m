@@ -83,8 +83,9 @@ if isfield(Arg, 'badchannels')
 end
 
 % re-reference if requested
-% TODO: check if temp ref field is specified
-if isfield(Arg, 'orig_ref') && ~isempty(Arg.orig_ref)
+rereffed = false;
+if isfield(Arg, 'reref') && ~isempty(Arg.reref)
+    rereffed = true;
     EEG = pop_reref(EEG, [], 'refloc', EEG.chanlocs(ismember(...
         {EEG.chanlocs.labels}, Arg.orig_ref)));
 end
@@ -211,6 +212,11 @@ end
 
 
 %% ERROR/REPORT
+% revert reference if re-ref was requested
+if rereffed && isfield(Arg, 'orig_ref') && ~isempty(Arg.orig_ref)
+    EEG = pop_reref(EEG, EEG.chanlocs(ismember({EEG.chanlocs.labels}, Arg.orig_ref)));
+end
+
 Cfg.ctap.detect_bad_channels = params;
 
 msg = myReport(rept);
