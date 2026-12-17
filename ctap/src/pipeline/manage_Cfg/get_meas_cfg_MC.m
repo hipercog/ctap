@@ -105,19 +105,17 @@ end
 if isempty(MC) || (isstruct(MC) && isempty(fieldnames(MC)))
     error('get_meas_cfg_MC:no_MC', 'No measurement configuration was found')
 end
-% Select subjects to process, matching to contents of Arg.sbj_filt
-Filt.subject = {MC.subject.subject};
-[~, fx] = name_filter(cell2struct({MC.subject.subject}, 'name'), Arg.sbj_filt);
-Filt.subject = Filt.subject(fx);
-% Select subjects to process, matching to contents of Arg.sbj_filt
-Filt.session = {MC.measurement.session};
-[~, fx] = name_filter(cell2struct({MC.measurement.session}, 'name'), Arg.ssn_filt);
-Filt.session = Filt.session(fx);
-% Select measurements to process, matching to contents of Arg.meas_filt
-Filt.measurement = {MC.measurement.measurement};
-[~, fx] = name_filter(cell2struct(Filt.measurement, 'name'), Arg.meas_filt);
-Filt.measurement = Filt.measurement(fx);
-
+% Select subjects/sessions/measurements to process, 
+% matching to contents of Arg.sbj_filt / ssn_filt / meas_filt
+if ~isequal(Arg.sbj_filt, 'all')
+    Filt.subject = filter_by_given({MC.subject.subject}, Arg.sbj_filt);
+end
+if ~isequal(Arg.ssn_filt, 'all')
+    Filt.session = filter_by_given({MC.measurement.session}, Arg.ssn_filt);
+end
+if ~isequal(Arg.meas_filt, 'all')
+    Filt.measurement = filter_by_given({MC.measurement.measurement}, Arg.meas_filt);
+end
 
 %% RETURN
 if isfield(Cfg, 'MC')
@@ -127,4 +125,27 @@ else
 end
 Cfg.pipe.runMeasurements = get_measurement_id(Cfg.MC, Filt);
 
+end
+
+% convert to char vector names of values and use name_filter()
+function names = filter_by_given(values, filter)
+    names = cellfun(@to_char, values, 'UniformOutput', false);
+    [~, fx] = name_filter(cell2struct(names(:)', 'name'), filter);
+    names = names(fx);
+end
+
+% convert any scalar/vector value to its char-vector representation
+function c = to_char(v)
+    if ischar(v)
+        c = v;
+    elseif isnumeric(v) || islogical(v)
+        c = num2str(v); % NB: char(5) gives the control char, not '5'
+    elseif isstring(v) || iscategorical(v) || isdatetime(v) || isduration(v)
+        c = char(v);
+    elseif iscell(v)
+        c = strjoin(cellfun(@to_char, v(:)', 'UniformOutput', false), ' ');
+    else
+        c = char(string(v));
+    end
+    c = reshape(c, 1, []);
 end
